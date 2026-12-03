@@ -304,7 +304,7 @@ func entryView(e vault.Entry) map[string]any {
 		"id": e.ID, "group_id": e.GroupID, "kind": e.Kind, "title": e.Title, "username": e.Username,
 		"url": e.URL, "notes": e.Notes, "tags": e.Tags, "fields": fields, "has_password": e.Password != "",
 		"has_totp": e.TOTP != "", "expires_at": e.ExpiresAt, "created_at": e.CreatedAt, "modified_at": e.ModifiedAt,
-		"attachments": e.Attachments, "history": e.History, "in_trash": e.InTrash,
+		"attachments": e.Attachments, "history": e.History, "in_trash": e.InTrash, "favorite": e.Favorite,
 		"password_strength": vault.Strength(e.Password),
 	}
 }
@@ -370,6 +370,9 @@ func (c *Core) vaultDispatch(method, params string) (any, error) {
 		return map[string]any{"backups": nonNil(vault.ListBackups(c.vaultDir()))}, nil
 	case "vault.backup_verify":
 		return c.vaultBackupVerify(params)
+	case "vault.categories":
+		// the forms of every category: static, so it works while the vault is locked
+		return map[string]any{"categories": vault.Categories()}, nil
 	}
 	v, err := c.vaultOpenFor(method)
 	if err != nil {
@@ -380,15 +383,41 @@ func (c *Core) vaultDispatch(method, params string) (any, error) {
 		return map[string]any{}, nil // the call itself restarted the idle timer
 	case "vault.list":
 		var p struct {
-			Query, GroupID, Kind, Tag string
-			Trash                     bool
-			IncludeTrash              bool `json:"include_trash"`
+			Query        string `json:"query"`
+			GroupID      string `json:"group_id"`
+			Kind         string `json:"kind"`
+			Tag          string `json:"tag"`
+			Favorite     bool   `json:"favorite"`
+			Trash        bool   `json:"trash"`
+			IncludeTrash bool   `json:"include_trash"`
 		}
 		if err := parseParams(params, &p); err != nil {
 			return nil, err
 		}
-		l, err := v.List(vault.Filter{Query: p.Query, GroupID: p.GroupID, Kind: p.Kind, Tag: p.Tag, OnlyTrash: p.Trash, IncludeTrash: p.IncludeTrash})
+		l, err := v.List(vault.Filter{Query: p.Query, GroupID: p.GroupID, Kind: p.Kind, Tag: p.Tag, Favorite: p.Favorite,
+			OnlyTrash: p.Trash, IncludeTrash: p.IncludeTrash})
 		return map[string]any{"entries": l}, err
+	case "vault.overview":
+		return v.Overview()
+	case "vault.set_favorite":
+		var p struct {
+			ID       string `json:"id"`
+			Favorite bool   `json:"favorite"`
+		}
+		if err := parseParams(params, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{}, v.SetFavorite(p.ID, p.Favorite)
+	case "vault.password_history":
+		// hands out earlier passwords: a reveal, like vault.reveal
+		var p struct {
+			ID string `json:"id"`
+		}
+		if err := parseParams(params, &p); err != nil {
+			return nil, err
+		}
+		h, err := v.PasswordHistory(p.ID)
+		return map[string]any{"passwords": h}, err
 	case "vault.get":
 		var p struct {
 			ID string `json:"id"`

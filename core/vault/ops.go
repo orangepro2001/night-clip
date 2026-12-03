@@ -539,6 +539,7 @@ type Filter struct {
 	Kind         string
 	Tag          string
 	Query        string
+	Favorite     bool // only starred entries
 	IncludeTrash bool
 	OnlyTrash    bool
 }
@@ -562,6 +563,9 @@ func (v *Vault) List(f Filter) ([]Summary, error) {
 		}
 		e := fromLib(v.db, le, gid, trash)
 		if f.Kind != "" && e.Kind != f.Kind {
+			return
+		}
+		if f.Favorite && !e.Favorite {
 			return
 		}
 		if tag != "" {
