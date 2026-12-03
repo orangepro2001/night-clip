@@ -26,3 +26,11 @@ tools/clipboard-probes/out/
 macos/out/
 macos/**/bin/
 macos/**/obj/
+
+# C++23 desktop build & IDE outputs
+desktop/out/
+desktop/vcpkg_installed/
+
+# Python bytecode & local planning notes
+scripts/__pycache__/
+.planning/

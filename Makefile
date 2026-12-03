@@ -73,11 +73,13 @@ dll-wine: dll
 		$(WINE) smoke_win.exe moonpassword_core.dll
 
 test-interop: dll-smoke
-	DOTNET_CLI_TELEMETRY_OPTOUT=1 $(DOTNET) test windows/MoonPassword.Windows.Tests
+	cmake --preset debug -S desktop -B desktop/out/build/debug
+	cmake --build desktop/out/build/debug
+	ctest --test-dir desktop/out/build/debug --output-on-failure
 
 build-windows-app: dll
-	DOTNET_CLI_TELEMETRY_OPTOUT=1 $(DOTNET) build windows/MoonPassword.Windows \
-		-p:EnableWindowsTargeting=true -c Release
+	cmake --preset release -S desktop -B desktop/out/build/release
+	cmake --build desktop/out/build/release
 
 # Prerequisites (not installed by this repo):
 #   go install golang.org/x/mobile/cmd/gomobile@latest && gomobile init
@@ -92,14 +94,17 @@ aar:
 apk: aar
 	cd android && ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
-# Windows release package: the published Avalonia app with its libraries (framework-dependent, win-x64) plus
-# moonpassword_core.dll, zipped flat so the updater can copy it over the install folder.
+# Windows release package: the C++23 + wxWidgets native binary plus moonpassword_core.dll,
+# zipped flat so the updater can copy it over the install folder.
 dist-windows: dll
 	rm -rf $(DIST)/publish-win
-	DOTNET_CLI_TELEMETRY_OPTOUT=1 $(DOTNET) publish windows/MoonPassword.Windows -c Release -r win-x64 \
-		--self-contained false -p:EnableWindowsTargeting=true -p:DebugType=None -p:DebugSymbols=false \
-		-p:CbVersionCode=$(CB_VERSION_CODE) -p:CbVersionName=$(CB_VERSION_NAME) -p:CbUpdateUrl=$(CB_UPDATE_URL) \
-		-o $(DIST)/publish-win
+	cmake --preset release -S desktop -B desktop/out/build/release \
+		-DCB_VERSION_CODE=$(CB_VERSION_CODE) -DCB_VERSION_NAME=$(CB_VERSION_NAME) -DCB_UPDATE_URL=$(CB_UPDATE_URL)
+	cmake --build desktop/out/build/release
+	cmake --install desktop/out/build/release --prefix $(DIST)/publish-win
+	cp $(DIST)/windows-amd64/moonpassword_core.dll $(DIST)/publish-win/moonpassword_core.dll
+	cp $(DIST)/windows-amd64/moonpassword-ssh-agent.exe $(DIST)/publish-win/moonpassword-ssh-agent.exe
+	python3 scripts/zipdir.py extensions/firefox $(DIST)/publish-win/MoonPassword-Firefox.zip manifest.json
 	python3 scripts/zipdir.py $(DIST)/publish-win $(DIST)/moonpassword-windows.zip MoonPassword.exe moonpassword_core.dll moonpassword-ssh-agent.exe MoonPassword-Firefox.zip
 
 # macOS package (Apple Silicon), built on Linux: zig links the Go core, rcodesign signs ad hoc
@@ -114,7 +119,7 @@ dist-android: aar
 		echo "release APK is unsigned: create ~/.config/moonpassword/android-signing.properties (docs/update.md)"; exit 1; }
 
 # Everything that can be verified on a Linux machine without a device.
-check: vet test dll-smoke dll-wine test-interop build-windows-app aar apk
+check: vet test dll-smoke dll-wine aar apk
 
 clean:
 	rm -rf $(DIST) android/app/libs/*.aar

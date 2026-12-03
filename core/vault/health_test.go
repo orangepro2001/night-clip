@@ -29,6 +29,63 @@ func TestHealthReport(t *testing.T) {
 	if len(h.Expired) != 1 || h.Expired[0].Title != "expired" || h.NoTOTP != 4 {
 		t.Fatalf("health = %+v", h)
 	}
+	// weak one, shared A, shared B and expired have a problem: none of the 4 is clean
+	if h.Score != 0 {
+		t.Fatalf("score = %d", h.Score)
+	}
+}
+
+func TestHealthFlagsExpiringAndInsecureAndScores(t *testing.T) {
+	v := newTestVault(t)
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	v.now = func() time.Time { return clock }
+	strong := "Zq7#mW2$vL9@nR4!xx"
+	_, _ = v.AddEntry(Entry{Title: "soon", Password: strong + "1", ExpiresAt: clock.Add(10 * 24 * time.Hour).Unix()})
+	_, _ = v.AddEntry(Entry{Title: "later", Password: strong + "2", ExpiresAt: clock.Add(90 * 24 * time.Hour).Unix()})
+	_, _ = v.AddEntry(Entry{Title: "plain http", Password: strong + "3", URL: "http://shop.example.com/login"})
+	_, _ = v.AddEntry(Entry{Title: "router", Password: strong + "4", URL: "http://192.168.1.1"})
+	_, _ = v.AddEntry(Entry{Title: "dev", Password: strong + "5", URL: "http://localhost:8080"})
+	_, _ = v.AddEntry(Entry{Title: "nas", Password: strong + "6", URL: "http://nas.local/"})
+	_, _ = v.AddEntry(Entry{Title: "https", Password: strong + "7", URL: "https://bank.example.com"})
+	_, _ = v.AddEntry(Entry{Title: "api over http", Kind: KindAPIKey, Password: strong + "8", URL: "http://api.example.com"})
+	h, err := v.Health()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Expiring) != 1 || h.Expiring[0].Title != "soon" || h.Expiring[0].Info != "10" {
+		t.Fatalf("expiring = %+v", h.Expiring)
+	}
+	if len(h.Insecure) != 1 || h.Insecure[0].Title != "plain http" {
+		t.Fatalf("insecure = %+v", h.Insecure)
+	}
+	// 8 checked, only "plain http" has a problem (expiring soon is a reminder, not a problem)
+	if h.Total != 8 || h.Score != 87 {
+		t.Fatalf("total %d score %d", h.Total, h.Score)
+	}
+	empty := newTestVault(t)
+	if h, _ := empty.Health(); h.Score != 100 || h.Total != 0 {
+		t.Fatalf("empty vault: %+v", h)
+	}
+}
+
+func TestInsecureURL(t *testing.T) {
+	for url, want := range map[string]bool{
+		"http://example.com":      true,
+		"HTTP://Example.com/x":    true,
+		"http://8.8.8.8":          true,
+		"http://[2001:db8::1]:80": true,
+		"https://example.com":     false,
+		"http://10.1.2.3":         false,
+		"http://[::1]:8080":       false,
+		"http://router.lan":       false,
+		"http://app.localhost":    false,
+		"ftp://example.com":       false,
+		"":                        false,
+	} {
+		if got := insecureURL(url); got != want {
+			t.Errorf("%q: %v, want %v", url, got, want)
+		}
+	}
 }
 
 func TestCSVRoundTripAndForeignHeaders(t *testing.T) {
