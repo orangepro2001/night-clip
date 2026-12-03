@@ -22,9 +22,8 @@ core/                         Go module `moonpassword/core`: all business logic
 ├── markdown/                 Markdown renderer for secure notes
 ├── cmd/cbcore-dll/           c-shared build → moonpassword_core.dll / .dylib
 └── mobile/                   gomobile surface → moonpassword-core.aar
-windows/MoonPassword.Windows/ Windows shell (Avalonia 12 + Lumen.UI)
-windows/MoonPassword.Windows.Tests/  xUnit tests of the shared C# logic and of the interop with the real core
-macos/MoonPassword.Mac/       macOS shell (Avalonia), shares the C# logic with Windows
+desktop/                      Cross-platform desktop shell (C++23 + wxWidgets 3.3, initial Windows x64 target) and Catch2 unit + core interop tests
+macos/MoonPassword.Mac/       macOS shell (Avalonia) with self-contained Shared C# logic
 android/                      Android shell (Kotlin, Jetpack Compose), autofill service, biometric unlock
 scripts/                      release, update probe, brand icons, key backup
 ```
@@ -39,8 +38,8 @@ make dist-windows dist-android dist-macos   # release packages (docs/update.md �
 scripts/release-local.sh --no-build --notes "…"   # publish to https://release.moonl.cloud (app `moonpassword`)
 ```
 
-Toolchain (installed on the build machine, not by this repo): Go, a MinGW gcc, zig (macOS core),
-the .NET 10 SDK, JDK 21, Android SDK 35 with NDK 28.2 and 27.0, `gomobile`, `rcodesign` and `relhub`.
+Toolchain (installed on the build machine, not by this repo): Go, a MinGW gcc, Zig 0.17.1 + CMake + Ninja + vcpkg (Windows desktop),
+the .NET 10 SDK (macOS shell), JDK 21, Android SDK 35 with NDK 28.2 and 27.0, `gomobile`, `rcodesign` and `relhub`.
 Releases are built and published from the developer PC or KOEI.
 
 ## Conventions

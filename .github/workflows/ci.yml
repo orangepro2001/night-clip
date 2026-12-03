@@ -1,6 +1,6 @@
-# Linux job mirrors `make check` minus the Android toolchain; the Android job builds the
-# AAR and APKs on the runner's preinstalled SDK; the Windows job is the only place the
-# real Windows app (Avalonia + Lumen.UI) is built and the real moonpassword_core.dll is loaded by .NET on Windows.
+# Linux job mirrors `make vet test dll-smoke dll-wine cli` and compiles macOS shared C# logic;
+# the Android job builds the AAR and APKs on the runner's preinstalled SDK;
+# the Windows job builds the Go core DLL, SSH agent host helper, and the native C++23 + wxWidgets desktop app.
 name: ci
 
 on:
@@ -27,7 +27,8 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 wine wine64 keepassxc
         env:
           DEBIAN_FRONTEND: noninteractive
-      - run: make vet test dll-smoke dll-wine test-interop build-windows-app cli
+      - run: make vet test dll-smoke dll-wine cli
+      - run: dotnet build macos/MoonPassword.Mac -c Release
 
   android:
     runs-on: ubuntu-latest
@@ -65,20 +66,39 @@ jobs:
         with:
           go-version-file: core/go.mod
           cache-dependency-path: core/go.sum
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Build moonpassword_core.dll (cgo needs gcc; the runner image ships MinGW)
+      - name: Build moonpassword_core.dll and moonpassword-ssh-agent.exe
         shell: bash
         run: |
           mkdir -p core/dist/windows-amd64
           cd core
           CGO_ENABLED=1 go build -buildmode=c-shared -trimpath -ldflags="-s -w" \
             -o dist/windows-amd64/moonpassword_core.dll ./cmd/cbcore-dll
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" \
+            -o dist/windows-amd64/moonpassword-ssh-agent.exe ./cmd/moonpassword-ssh-agent
       - name: Go tests
         run: go test ./...
         working-directory: core
-      - name: C# interop tests against the real DLL
-        run: dotnet test windows/MoonPassword.Windows.Tests
-      - name: Build Windows app
-        run: dotnet build windows/MoonPassword.Windows -c Release
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - uses: ilammy/setup-nasm@v1
+      - name: Setup vcpkg
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:RUNNER_TEMP\vcpkg\vcpkg.exe")) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git "$env:RUNNER_TEMP\vcpkg"
+            & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+          }
+          "VCPKG_ROOT=$env:RUNNER_TEMP\vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}\vcpkg\downloads
+            ~\AppData\Local\vcpkg\archives
+          key: vcpkg-zig-0.17.1-${{ hashFiles('desktop/vcpkg.json', 'desktop/cmake/triplets/x64-windows-zig.cmake') }}
+      - name: Build and test C++23 desktop app
+        shell: pwsh
+        run: |
+          cmake --preset release -S desktop -B desktop/out/build/release
+          cmake --build desktop/out/build/release
+          ctest --test-dir desktop/out/build/release --output-on-failure

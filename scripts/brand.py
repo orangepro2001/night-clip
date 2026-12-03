@@ -177,11 +177,28 @@ if '--emit' in sys.argv:
         '    <!-- The MoonPassword mark in one colour: monochrome status-bar icon. -->\n'
         '    <path\n        android:fillColor="#FFFFFFFF"\n        android:fillType="evenOdd"\n'
         '        android:pathData="' + st + '" />\n</vector>\n')
-    # Windows: the mark as C# point lists (24x24 design space), shared by the tray and window icons
+    # Desktop (C++23 / wxWidgets): multi-size .ico + constexpr polygon coordinates
+    render(256, (cres, key), True, pad=0.16).save(
+        ROOT + 'desktop/resources/moonpassword.ico',
+        format='ICO',
+        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+    )
+    def cpp_pts(name, poly):
+        rows = [', '.join('{%s, %s}' % (fmt(x), fmt(y)) for x, y in poly[i:i + 4]) for i in range(0, len(poly), 4)]
+        return f'inline constexpr std::array<std::pair<double, double>, {len(poly)}> {name} = {{{{\n' + ''.join('    ' + r + ',\n' for r in rows) + '}};\n'
+    open(ROOT + 'desktop/include/moonpassword/ui/brand_mark_data.hpp', 'w', encoding='utf-8', newline='\n').write(
+        '#pragma once\n\n#include <array>\n#include <cstdint>\n#include <utility>\n\n'
+        'namespace moonpassword::ui::brand {\n\n'
+        'inline constexpr std::uint32_t kBgTopRgb = 0x312E81;\n'
+        'inline constexpr std::uint32_t kBgBottomRgb = 0x1E1B4B;\n'
+        'inline constexpr std::uint32_t kMoonRgb = 0xF8F4E3;\n\n'
+        + cpp_pts('kCrescent', cres) + '\n' + cpp_pts('kKeyhole', key)
+        + '\n}  // namespace moonpassword::ui::brand\n')
+    # macOS: the mark as C# point lists (24x24 design space)
     def cs(name, poly):
         rows = [', '.join('%sf, %sf' % (fmt(x), fmt(y)) for x, y in poly[i:i + 6]) for i in range(0, len(poly), 6)]
         return '    public static readonly float[] ' + name + ' =\n    {\n' + ''.join('        ' + r + ',\n' for r in rows) + '    };\n'
-    open(ROOT + 'windows/MoonPassword.Windows/Logic/BrandMark.cs', 'w', encoding='utf-8', newline='\n').write(
+    open(ROOT + 'macos/MoonPassword.Mac/Shared/Logic/BrandMark.cs', 'w', encoding='utf-8', newline='\n').write(
         'namespace MoonPassword.Windows.Logic;\n\n'
         '/// <summary>\n'
         '/// The MoonPassword mark (a crescent moon with a keyhole cut out) as polygons in a 24×24 design space,\n'

@@ -1,0 +1,3 @@
+Checks: '-*,bugprone-*,performance-*,modernize-*,readability-identifier-naming,-modernize-use-trailing-return-type,-bugprone-signed-bitwise,-bugprone-easily-swappable-parameters,-bugprone-unchecked-optional-access,-bugprone-exception-escape,-performance-no-int-to-ptr'
+WarningsAsErrors: ''
+HeaderFilterRegex: '.*[/\\](include|src|tests)[/\\].*'
