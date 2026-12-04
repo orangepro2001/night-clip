@@ -79,6 +79,16 @@ template <typename Fn> bool retry_io(Fn&& fn, std::error_code& ec) {
     }
     return false;
 }
+
+std::string path_to_utf8(const std::filesystem::path& p) {
+    const auto u8 = p.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+std::filesystem::path utf8_to_path(std::string_view s) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(s.data()), s.size()));
+}
 } // namespace
 
 std::optional<ApplyArgs> UpdateApplier::try_parse_apply_args(const std::vector<std::string>& args) {
@@ -107,7 +117,7 @@ std::optional<ApplyArgs> UpdateApplier::try_parse_apply_args(const std::vector<s
     } catch (...) {
         return std::nullopt;
     }
-    return ApplyArgs{.pid = pid, .target_dir = std::filesystem::path(target_str)};
+    return ApplyArgs{.pid = pid, .target_dir = utf8_to_path(target_str)};
 }
 
 std::expected<std::filesystem::path, std::string>
@@ -129,7 +139,7 @@ UpdateApplier::stage(const std::filesystem::path& zip_path,
     };
 
     mz_zip_archive zip{};
-    const std::string zip_utf8 = zip_path.string();
+    const std::string zip_utf8 = path_to_utf8(zip_path);
     if (!mz_zip_reader_init_file(&zip, zip_utf8.c_str(), 0)) {
         return cleanup_on_err("Failed to open update archive");
     }
@@ -162,7 +172,7 @@ UpdateApplier::stage(const std::filesystem::path& zip_path,
         if (total_bytes > kMaxExtractedBytes) {
             return cleanup_on_err("update package is too large");
         }
-        const std::filesystem::path rel(entry_name);
+        const std::filesystem::path rel = utf8_to_path(entry_name);
         const std::filesystem::path dest = (stage_dir / rel).lexically_normal();
         if (!is_path_under(dest, stage_dir) || dest == stage_dir) {
             return cleanup_on_err("update package entry escapes the folder: " + entry_name);
@@ -184,7 +194,7 @@ UpdateApplier::stage(const std::filesystem::path& zip_path,
         if (std::filesystem::exists(dest, ec)) {
             return cleanup_on_err("Duplicate entry in update archive: " + entry_name);
         }
-        const std::string dest_utf8 = dest.string();
+        const std::string dest_utf8 = path_to_utf8(dest);
         if (!mz_zip_reader_extract_to_file(&zip, i, dest_utf8.c_str(), 0)) {
             return cleanup_on_err("Failed extracting update entry: " + entry_name);
         }
@@ -257,7 +267,8 @@ std::expected<void, std::string> UpdateApplier::apply(const std::filesystem::pat
             return std::unexpected("Failed creating directory: " + ec.message());
         }
         if (std::filesystem::exists(dest, ec)) {
-            const auto backup = std::filesystem::path(dest.string() + ".old");
+            auto backup = dest;
+            backup += ".old";
             const bool moved = retry_io(
                 [&](std::error_code& rec) {
                     std::filesystem::remove(backup, rec);

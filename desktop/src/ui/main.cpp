@@ -51,8 +51,7 @@ class CustomDarkModeSettings final : public wxDarkModeSettings {
 class MoonPasswordApp final : public wxApp {
   public:
     bool OnInit() override {
-        if (!wxApp::OnInit())
-            return false;
+        SetAppName("MoonPassword");
 
         std::vector<std::string> args;
         args.reserve(static_cast<std::size_t>(argc));
@@ -61,6 +60,7 @@ class MoonPasswordApp final : public wxApp {
         }
 
         platform_ = platform::create_platform_bundle();
+        const auto startup = logic::StartupOptions::parse(args);
 
         // 1. Handle --apply-update worker handoff before creating any GUI window.
         if (auto apply_args = logic::UpdateApplier::try_parse_apply_args(args)) {
@@ -79,11 +79,15 @@ class MoonPasswordApp final : public wxApp {
             }
             const std::filesystem::path target_exe =
                 apply_args->target_dir / logic::UpdateApplier::kExeName;
-            (void)platform_.system->launch_process(target_exe, {}, apply_args->target_dir);
-            return false;
+            std::vector<std::string> launch_args;
+            if (startup.minimized) {
+                launch_args.emplace_back(logic::StartupOptions::kMinimizedFlag);
+            }
+            (void)platform_.system->launch_process(target_exe, launch_args, apply_args->target_dir);
+            early_exit_ok_ = true;
+            return true;
         }
 
-        const auto startup = logic::StartupOptions::parse(args);
         const auto data_dir = logic::resolve_data_dir();
         const auto prefs = logic::ShellPrefs::load(data_dir);
 
@@ -114,7 +118,8 @@ class MoonPasswordApp final : public wxApp {
             });
         });
         if (!platform_.single_instance->try_acquire(suffix)) {
-            return false;
+            early_exit_ok_ = true;
+            return true;
         }
 
         controller_ = std::make_unique<AppController>(std::move(platform_));
@@ -199,6 +204,13 @@ class MoonPasswordApp final : public wxApp {
         return true;
     }
 
+    int OnRun() override {
+        if (early_exit_ok_) {
+            return 0;
+        }
+        return wxApp::OnRun();
+    }
+
     int OnExit() override {
         smoke_timer_.reset();
         if (controller_) {
@@ -216,6 +228,7 @@ class MoonPasswordApp final : public wxApp {
     std::unique_ptr<TrayIcon> tray_;
     std::unique_ptr<wxTimer> smoke_timer_;
     MainFrame* frame_{nullptr};
+    bool early_exit_ok_{false};
 };
 
 } // namespace
