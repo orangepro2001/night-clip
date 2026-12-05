@@ -174,8 +174,8 @@ void MainFrame::build_ui(const PageFactories& factories) {
 
     // ---- Left Navigation Rail ---------------------------------------------------
     sidebar_ = new wxPanel(this, wxID_ANY);
-    sidebar_->SetMinSize(wxSize(188, -1));
-    sidebar_->SetMaxSize(wxSize(188, -1));
+    sidebar_->SetMinSize(wxSize(192, -1));
+    sidebar_->SetMaxSize(wxSize(192, -1));
     auto* side_col = new wxBoxSizer(wxVERTICAL);
 
     auto* brand_row = new wxBoxSizer(wxHORIZONTAL);
@@ -185,13 +185,13 @@ void MainFrame::build_ui(const PageFactories& factories) {
     brand_row->Add(brand_bmp_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
     brand_row->Add(brand_title_, 1, wxALIGN_CENTER_VERTICAL);
     side_col->Add(brand_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 18);
-    side_col->AddSpacer(20);
+    side_col->AddSpacer(22);
 
     nav_vault_ = new NavButton(sidebar_, "vault", logic::strings::kNavVault,
                                [this]() { navigate(MainPage::Vault); });
     side_col->Add(nav_vault_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
 
-    side_col->AddSpacer(20);
+    side_col->AddSpacer(22);
     nav_group_lbl_ = new wxStaticText(sidebar_, wxID_ANY, wx_str(logic::strings::kNavGroupSystem));
     nav_group_lbl_->SetFont(ThemeManager::instance().ui_font(-2, true));
     side_col->Add(nav_group_lbl_, 0, wxLEFT | wxRIGHT, 20);
@@ -202,10 +202,11 @@ void MainFrame::build_ui(const PageFactories& factories) {
     nav_diagnostics_ = new NavButton(sidebar_, "diagnostics", logic::strings::kNavDiagnostics,
                                      [this]() { navigate(MainPage::Diagnostics); });
     side_col->Add(nav_settings_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
-    side_col->AddSpacer(4);
+    side_col->AddSpacer(6);
     side_col->Add(nav_diagnostics_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
 
     side_col->AddStretchSpacer(1);
+    side_col->Add(make_divider(sidebar_), 0, wxEXPAND);
 
     footer_panel_ = new wxPanel(sidebar_, wxID_ANY);
     auto* foot_col = new wxBoxSizer(wxVERTICAL);

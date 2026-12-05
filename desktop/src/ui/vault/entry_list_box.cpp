@@ -73,8 +73,13 @@ void EntryListBox::OnDrawBackground(wxDC& dc, const wxRect& rect, std::size_t n)
 
     const bool selected = IsSelected(n);
     const bool hovered = (static_cast<int>(n) == hovered_);
-    if (!selected && !hovered)
+    if (!selected && !hovered) {
+        if (n + 1 < entries_.size() && !IsSelected(n + 1) && static_cast<int>(n + 1) != hovered_) {
+            dc.SetPen(wxPen(pal.border, 1));
+            dc.DrawLine(rect.GetX() + 20, rect.GetBottom(), rect.GetRight() - 20, rect.GetBottom());
+        }
         return;
+    }
 
     wxRect inner = rect.Deflate(10, 4);
     std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::CreateFromUnknownDC(dc));

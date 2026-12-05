@@ -1,5 +1,6 @@
 #include "moonpassword/ui/settings_views.hpp"
 
+#include <algorithm>
 #include <array>
 
 #include <wx/checkbox.h>
@@ -23,6 +24,8 @@ constexpr std::array<const char*, 6> kAccentKeys = {"#4F46E5", "#2563EB", "#0D94
                                                     "#059669", "#D97706", "#E11D48"};
 constexpr std::array<const char*, 6> kAccentLabels = {"月影靛蓝", "海洋蓝", "青碧",
                                                       "翡翠绿",   "琥珀",   "玫瑰"};
+constexpr int kMaxSettingsWidth = 760;
+constexpr int kSettingsPad = 24;
 
 class SettingsPage final : public AppPagePanel {
   public:
@@ -34,10 +37,11 @@ class SettingsPage final : public AppPagePanel {
         root->Add(scroll_, 1, wxEXPAND);
         SetSizer(root);
 
-        auto* col = new wxBoxSizer(wxVERTICAL);
-        col->Add(make_title_label(scroll_, logic::strings::kSettingsTitle), 0, wxBOTTOM, 4);
-        col->Add(make_muted_label(scroll_, logic::strings::kSettingsAutoSaved, 620), 0, wxBOTTOM,
-                 16);
+        col_ = new wxBoxSizer(wxVERTICAL);
+        col_->Add(make_title_label(scroll_, logic::strings::kSettingsTitle), 0, wxBOTTOM, 4);
+        auto* saved_lbl = make_muted_label(scroll_, logic::strings::kSettingsAutoSaved);
+        register_wrap_label(saved_lbl, logic::strings::kSettingsAutoSaved, 0);
+        col_->Add(saved_lbl, 0, wxEXPAND | wxBOTTOM, 18);
 
         // ---- Appearance Card ----------------------------------------------------
         appearance_card_ = new CardPanel(scroll_, wx_str(logic::strings::kSettingsAppearanceTitle),
@@ -53,8 +57,10 @@ class SettingsPage final : public AppPagePanel {
         theme_items.Add(wx_str(logic::strings::kThemeDark));
         theme_choice_ =
             new wxChoice(appearance_card_, wxID_ANY, wxDefaultPosition, wxDefaultSize, theme_items);
+        theme_choice_->SetMinSize(wxSize(168, 28));
         theme_row->Add(theme_choice_, 0, wxALIGN_CENTER_VERTICAL);
-        app_body->Add(theme_row, 0, wxEXPAND | wxBOTTOM, 10);
+        app_body->Add(theme_row, 0, wxEXPAND);
+        app_body->Add(make_divider(appearance_card_), 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
 
         auto* accent_row = new wxBoxSizer(wxHORIZONTAL);
         accent_row->Add(make_section_label(appearance_card_, logic::strings::kSettingsAccent), 1,
@@ -64,6 +70,7 @@ class SettingsPage final : public AppPagePanel {
             accent_items.Add(wx_str(lbl));
         accent_choice_ = new wxChoice(appearance_card_, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                                       accent_items);
+        accent_choice_->SetMinSize(wxSize(168, 28));
         accent_row->Add(accent_choice_, 0, wxALIGN_CENTER_VERTICAL);
         app_body->Add(accent_row, 0, wxEXPAND | wxBOTTOM, 8);
 
@@ -76,7 +83,7 @@ class SettingsPage final : public AppPagePanel {
         restart_row_->Add(restart_btn_, 0);
         restart_row_->Show(false);
         app_body->Add(restart_row_, 0, wxEXPAND);
-        col->Add(appearance_card_, 0, wxEXPAND | wxBOTTOM, 14);
+        col_->Add(appearance_card_, 0, wxEXPAND | wxBOTTOM, 16);
 
         // ---- General Card -------------------------------------------------------
         general_card_ = new CardPanel(scroll_, wx_str(logic::strings::kSettingsGeneralTitle));
@@ -87,25 +94,29 @@ class SettingsPage final : public AppPagePanel {
             new wxCheckBox(general_card_, wxID_ANY, wx_str(logic::strings::kVaultPreventCapture));
         notify_chk_ =
             new wxCheckBox(general_card_, wxID_ANY, wx_str(logic::strings::kSettingsNotifications));
-        gen_body->Add(autostart_chk_, 0, wxBOTTOM, 8);
-        gen_body->Add(capture_chk_, 0, wxBOTTOM, 2);
-        gen_body->Add(
-            make_muted_label(general_card_, logic::strings::kVaultPreventCaptureNote, 580), 0,
-            wxBOTTOM, 8);
-        gen_body->Add(notify_chk_, 0, wxBOTTOM, 2);
-        gen_body->Add(
-            make_muted_label(general_card_, logic::strings::kSettingsNotificationsHint, 580), 0);
-        col->Add(general_card_, 0, wxEXPAND | wxBOTTOM, 14);
+        gen_body->Add(autostart_chk_, 0);
+        gen_body->Add(make_divider(general_card_), 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
+        gen_body->Add(capture_chk_, 0, wxBOTTOM, 3);
+        auto* cap_note = make_muted_label(general_card_, logic::strings::kVaultPreventCaptureNote);
+        register_wrap_label(cap_note, logic::strings::kVaultPreventCaptureNote, 38);
+        gen_body->Add(cap_note, 0, wxEXPAND);
+        gen_body->Add(make_divider(general_card_), 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
+        gen_body->Add(notify_chk_, 0, wxBOTTOM, 3);
+        auto* not_note =
+            make_muted_label(general_card_, logic::strings::kSettingsNotificationsHint);
+        register_wrap_label(not_note, logic::strings::kSettingsNotificationsHint, 38);
+        gen_body->Add(not_note, 0, wxEXPAND);
+        col_->Add(general_card_, 0, wxEXPAND | wxBOTTOM, 16);
 
         // ---- Account, Sync, SSH Cards ------------------------------------------
         account_card_ = new AccountSettingsCard(scroll_, controller_);
-        col->Add(account_card_, 0, wxEXPAND | wxBOTTOM, 14);
+        col_->Add(account_card_, 0, wxEXPAND | wxBOTTOM, 16);
 
         sync_card_ = new VaultSyncSettingsCard(scroll_, controller_);
-        col->Add(sync_card_, 0, wxEXPAND | wxBOTTOM, 14);
+        col_->Add(sync_card_, 0, wxEXPAND | wxBOTTOM, 16);
 
         ssh_card_ = new SshSettingsCard(scroll_, controller_);
-        col->Add(ssh_card_, 0, wxEXPAND | wxBOTTOM, 14);
+        col_->Add(ssh_card_, 0, wxEXPAND | wxBOTTOM, 16);
 
         // ---- Update Card --------------------------------------------------------
         update_card_ = new CardPanel(scroll_, wx_str(logic::strings::kSettingsUpdateTitle));
@@ -122,9 +133,11 @@ class SettingsPage final : public AppPagePanel {
         upd_body->Add(update_progress_, 0, wxEXPAND | wxBOTTOM, 8);
 
         auto_upd_chk_ = new wxCheckBox(update_card_, wxID_ANY, wx_str(logic::strings::kUpdateAuto));
-        upd_body->Add(auto_upd_chk_, 0, wxBOTTOM, 2);
-        upd_body->Add(make_muted_label(update_card_, logic::strings::kUpdateAutoHint, 580), 0);
-        col->Add(update_card_, 0, wxEXPAND | wxBOTTOM, 14);
+        upd_body->Add(auto_upd_chk_, 0, wxBOTTOM, 3);
+        auto* upd_hint = make_muted_label(update_card_, logic::strings::kUpdateAutoHint);
+        register_wrap_label(upd_hint, logic::strings::kUpdateAutoHint, 38);
+        upd_body->Add(upd_hint, 0, wxEXPAND);
+        col_->Add(update_card_, 0, wxEXPAND | wxBOTTOM, 16);
 
         // ---- About Card ---------------------------------------------------------
         about_card_ = new CardPanel(scroll_, wx_str(logic::strings::kSettingsAboutTitle));
@@ -137,11 +150,17 @@ class SettingsPage final : public AppPagePanel {
                                        wx_str(std::string(logic::strings::kAboutDeviceLabel) +
                                               ": " + controller_.platform().system->device_name())),
                       0);
-        col->Add(about_card_, 0, wxEXPAND);
+        col_->Add(about_card_, 0, wxEXPAND);
 
-        auto* outer = new wxBoxSizer(wxVERTICAL);
-        outer->Add(col, 1, wxEXPAND | wxALL, 20);
+        auto* outer = new wxBoxSizer(wxHORIZONTAL);
+        left_sp_ = outer->AddSpacer(kSettingsPad);
+        outer->Add(col_, 1, wxEXPAND | wxTOP | wxBOTTOM, kSettingsPad);
+        right_sp_ = outer->AddSpacer(kSettingsPad);
         scroll_->SetSizer(outer);
+        scroll_->Bind(wxEVT_SIZE, [this](wxSizeEvent& ev) {
+            ev.Skip();
+            schedule_relayout(false);
+        });
 
         // ---- Bindings -----------------------------------------------------------
         auto on_theme_change = [this](wxCommandEvent&) {
@@ -179,6 +198,7 @@ class SettingsPage final : public AppPagePanel {
         state_sub_ = controller_.add_state_listener([this]() { sync_from_controller(); });
         refresh_theme();
         sync_from_controller();
+        relayout_responsive(true);
     }
 
     ~SettingsPage() override {
@@ -202,6 +222,53 @@ class SettingsPage final : public AppPagePanel {
     }
 
   private:
+    void register_wrap_label(wxStaticText* lbl, std::string_view text, int inset) {
+        if (!lbl)
+            return;
+        lbl->SetMinSize(wxSize(0, -1));
+        wrap_labels_.push_back(ResponsiveLabel{wxWeakRef<wxStaticText>(lbl), wx_str(text), inset});
+    }
+
+    void schedule_relayout(bool force) {
+        relayout_force_ = relayout_force_ || force;
+        if (relayout_queued_)
+            return;
+        relayout_queued_ = true;
+        CallAfter([this]() {
+            const bool f = relayout_force_;
+            relayout_queued_ = false;
+            relayout_force_ = false;
+            relayout_responsive(f);
+        });
+    }
+
+    void relayout_responsive(bool force) {
+        if (!scroll_)
+            return;
+        const int cw = scroll_->GetClientSize().GetWidth();
+        if (cw < 200)
+            return;
+        if (!force && cw == last_layout_w_)
+            return;
+        last_layout_w_ = cw;
+
+        const int content_w = std::min(kMaxSettingsWidth, std::max(180, cw - kSettingsPad * 2));
+        const int side_pad = std::max(kSettingsPad, (cw - content_w) / 2);
+        if (left_sp_)
+            left_sp_->AssignSpacer(side_pad, 0);
+        if (right_sp_)
+            right_sp_->AssignSpacer(side_pad, 0);
+
+        apply_responsive_wraps(wrap_labels_, content_w, 4);
+        col_->SetMinSize(wxSize(content_w, -1));
+        scroll_->FitInside();
+        const wxSize vs = scroll_->GetVirtualSize();
+        if (vs.GetWidth() != cw) {
+            scroll_->SetVirtualSize(cw, vs.GetHeight());
+        }
+        scroll_->Layout();
+    }
+
     void sync_from_controller() {
         syncing_ = true;
         const auto& p = controller_.prefs();
@@ -273,6 +340,13 @@ class SettingsPage final : public AppPagePanel {
     wxCheckBox* auto_upd_chk_{nullptr};
 
     CardPanel* about_card_{nullptr};
+    wxBoxSizer* col_{nullptr};
+    wxSizerItem* left_sp_{nullptr};
+    wxSizerItem* right_sp_{nullptr};
+    std::vector<ResponsiveLabel> wrap_labels_;
+    int last_layout_w_{0};
+    bool relayout_queued_{false};
+    bool relayout_force_{false};
     bool syncing_{false};
 };
 

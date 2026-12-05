@@ -1,5 +1,6 @@
 #include "moonpassword/ui/diagnostics_page.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 
@@ -8,6 +9,7 @@
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
+#include <wx/wrapsizer.h>
 
 #include "moonpassword/logic/build_info.hpp"
 #include "moonpassword/logic/diagnostics_text.hpp"
@@ -17,6 +19,9 @@
 namespace moonpassword::ui {
 
 namespace {
+
+constexpr int kMaxDiagWidth = 860;
+constexpr int kDiagPad = 24;
 
 class DiagnosticsPage final : public AppPagePanel {
   public:
@@ -29,24 +34,28 @@ class DiagnosticsPage final : public AppPagePanel {
         root->Add(scroll, 1, wxEXPAND);
         SetSizer(root);
 
-        auto* page_col = new wxBoxSizer(wxVERTICAL);
-        page_col->Add(make_title_label(scroll, logic::strings::kNavDiagnostics), 0, wxBOTTOM, 4);
-        page_col->Add(make_muted_label(scroll, logic::strings::kDiagIntro, 680), 0, wxBOTTOM, 16);
+        page_col_ = new wxBoxSizer(wxVERTICAL);
+        page_col_->Add(make_title_label(scroll, logic::strings::kNavDiagnostics), 0, wxBOTTOM, 4);
+        auto* intro_lbl = make_muted_label(scroll, logic::strings::kDiagIntro);
+        intro_lbl->SetMinSize(wxSize(0, -1));
+        wrap_labels_.push_back(ResponsiveLabel{wxWeakRef<wxStaticText>(intro_lbl),
+                                               wx_str(logic::strings::kDiagIntro), 0});
+        page_col_->Add(intro_lbl, 0, wxEXPAND | wxBOTTOM, 18);
 
         status_card_ = new CardPanel(scroll);
-        auto* status_row = new wxBoxSizer(wxHORIZONTAL);
+        auto* status_row = new wxWrapSizer(wxHORIZONTAL);
         core_state_lbl_ = new wxStaticText(status_card_, wxID_ANY, wxEmptyString);
         vault_state_lbl_ = new wxStaticText(status_card_, wxID_ANY, wxEmptyString);
         core_state_lbl_->SetFont(ThemeManager::instance().ui_font(0, true));
         vault_state_lbl_->SetFont(ThemeManager::instance().ui_font(0, true));
         auto* open_data_btn = make_secondary_button(status_card_, logic::strings::kDiagOpenData);
         auto* open_logs_btn = make_secondary_button(status_card_, logic::strings::kDiagOpenLogs);
-        status_row->Add(core_state_lbl_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 20);
-        status_row->Add(vault_state_lbl_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
-        status_row->Add(open_data_btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
-        status_row->Add(open_logs_btn, 0, wxALIGN_CENTER_VERTICAL);
+        status_row->Add(core_state_lbl_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 10);
+        status_row->Add(vault_state_lbl_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 16);
+        status_row->Add(open_data_btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 8);
+        status_row->Add(open_logs_btn, 0, wxALIGN_CENTER_VERTICAL | wxBOTTOM, 8);
         status_card_->body_sizer()->Add(status_row, 0, wxEXPAND);
-        page_col->Add(status_card_, 0, wxEXPAND | wxBOTTOM, 14);
+        page_col_->Add(status_card_, 0, wxEXPAND | wxBOTTOM, 16);
 
         report_card_ = new CardPanel(scroll, wx_str(logic::strings::kDiagReportTitle),
                                      wx_str(logic::strings::kDiagReportHint));
@@ -54,7 +63,7 @@ class DiagnosticsPage final : public AppPagePanel {
             new wxTextCtrl(report_card_, wxID_ANY, wxEmptyString, wxDefaultPosition,
                            wxSize(-1, 360), wxTE_MULTILINE | wxTE_READONLY | wxTE_DONTWRAP);
         report_box_->SetFont(ThemeManager::instance().mono_font());
-        report_card_->body_sizer()->Add(report_box_, 1, wxEXPAND | wxBOTTOM, 10);
+        report_card_->body_sizer()->Add(report_box_, 1, wxEXPAND | wxBOTTOM, 12);
 
         auto* btn_row = new wxBoxSizer(wxHORIZONTAL);
         auto* refresh_btn = make_secondary_button(report_card_, logic::strings::kBtnRefresh);
@@ -64,12 +73,18 @@ class DiagnosticsPage final : public AppPagePanel {
         btn_row->Add(copy_btn, 0);
         report_card_->body_sizer()->Add(btn_row, 0, wxEXPAND);
 
-        page_col->Add(report_card_, 1, wxEXPAND);
+        page_col_->Add(report_card_, 1, wxEXPAND);
 
-        auto* outer = new wxBoxSizer(wxVERTICAL);
-        outer->Add(page_col, 1, wxEXPAND | wxALL, 20);
+        auto* outer = new wxBoxSizer(wxHORIZONTAL);
+        left_sp_ = outer->AddSpacer(kDiagPad);
+        outer->Add(page_col_, 1, wxEXPAND | wxTOP | wxBOTTOM, kDiagPad);
+        right_sp_ = outer->AddSpacer(kDiagPad);
         scroll->SetSizer(outer);
         scroll_ = scroll;
+        scroll_->Bind(wxEVT_SIZE, [this](wxSizeEvent& ev) {
+            ev.Skip();
+            schedule_relayout(false);
+        });
 
         open_data_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
             (void)controller_.platform().system->open_folder(controller_.data_dir());
@@ -99,6 +114,7 @@ class DiagnosticsPage final : public AppPagePanel {
         refresh_theme();
         refresh_badges();
         refresh_report();
+        relayout_responsive(true);
     }
 
     ~DiagnosticsPage() override {
@@ -125,6 +141,46 @@ class DiagnosticsPage final : public AppPagePanel {
     }
 
   private:
+    void schedule_relayout(bool force) {
+        relayout_force_ = relayout_force_ || force;
+        if (relayout_queued_)
+            return;
+        relayout_queued_ = true;
+        CallAfter([this]() {
+            const bool f = relayout_force_;
+            relayout_queued_ = false;
+            relayout_force_ = false;
+            relayout_responsive(f);
+        });
+    }
+
+    void relayout_responsive(bool force) {
+        if (!scroll_)
+            return;
+        const int cw = scroll_->GetClientSize().GetWidth();
+        if (cw < 200)
+            return;
+        if (!force && cw == last_layout_w_)
+            return;
+        last_layout_w_ = cw;
+
+        const int content_w = std::min(kMaxDiagWidth, std::max(180, cw - kDiagPad * 2));
+        const int side_pad = std::max(kDiagPad, (cw - content_w) / 2);
+        if (left_sp_)
+            left_sp_->AssignSpacer(side_pad, 0);
+        if (right_sp_)
+            right_sp_->AssignSpacer(side_pad, 0);
+
+        apply_responsive_wraps(wrap_labels_, content_w, 4);
+        page_col_->SetMinSize(wxSize(content_w, -1));
+        scroll_->FitInside();
+        const wxSize vs = scroll_->GetVirtualSize();
+        if (vs.GetWidth() != cw) {
+            scroll_->SetVirtualSize(cw, vs.GetHeight());
+        }
+        scroll_->Layout();
+    }
+
     void refresh_badges() {
         const bool core_ok = controller_.is_core_running();
         const bool unlocked = controller_.is_vault_unlocked();
@@ -171,6 +227,13 @@ class DiagnosticsPage final : public AppPagePanel {
     wxStaticText* core_state_lbl_{nullptr};
     wxStaticText* vault_state_lbl_{nullptr};
     wxTextCtrl* report_box_{nullptr};
+    wxBoxSizer* page_col_{nullptr};
+    wxSizerItem* left_sp_{nullptr};
+    wxSizerItem* right_sp_{nullptr};
+    std::vector<ResponsiveLabel> wrap_labels_;
+    int last_layout_w_{0};
+    bool relayout_queued_{false};
+    bool relayout_force_{false};
     std::string last_report_;
 };
 

@@ -34,11 +34,14 @@ class CardPanel : public wxPanel {
 
   private:
     void on_paint(wxPaintEvent& event);
+    void wrap_description();
 
     wxStaticText* header_label_{nullptr};
     wxStaticText* desc_label_{nullptr};
     wxSizerItem* header_gap_{nullptr};
     wxBoxSizer* body_sizer_{nullptr};
+    wxString raw_desc_;
+    int last_wrap_w_{0};
     int corner_radius_{10};
 };
 
@@ -206,6 +209,9 @@ class VaultDialogBase : public wxDialog {
                                               wxWindowID id = wxID_ANY);
 [[nodiscard]] wxButton* make_danger_button(wxWindow* parent, std::string_view label,
                                            wxWindowID id = wxID_ANY);
+
+/// Subtle 1px hairline divider that automatically follows the active theme border color.
+[[nodiscard]] wxPanel* make_divider(wxWindow* parent, bool vertical = false);
 
 /// Wraps text (including CJK without spaces and long unbroken tokens) so no line exceeds max_width.
 [[nodiscard]] wxString wrap_text_to_width(wxWindow* win, const wxString& text, int max_width);

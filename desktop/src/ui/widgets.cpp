@@ -21,20 +21,22 @@ namespace moonpassword::ui {
 // ---- CardPanel ------------------------------------------------------------------
 
 CardPanel::CardPanel(wxWindow* parent, const wxString& header, const wxString& description)
-    : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxFULL_REPAINT_ON_RESIZE) {
+    : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxFULL_REPAINT_ON_RESIZE),
+      raw_desc_(description) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     auto* outer = new wxBoxSizer(wxVERTICAL);
     auto* inner = new wxBoxSizer(wxVERTICAL);
 
     header_label_ = new wxStaticText(this, wxID_ANY, header);
     header_label_->SetFont(ThemeManager::instance().ui_font(1, true));
-    inner->Add(header_label_, 0, wxEXPAND | wxBOTTOM, 3);
+    inner->Add(header_label_, 0, wxEXPAND | wxBOTTOM, 4);
 
     desc_label_ = new wxStaticText(this, wxID_ANY, description);
     desc_label_->SetFont(ThemeManager::instance().ui_font(-1));
+    desc_label_->SetMinSize(wxSize(0, -1));
     inner->Add(desc_label_, 0, wxEXPAND);
 
-    header_gap_ = inner->AddSpacer(10);
+    header_gap_ = inner->AddSpacer(12);
 
     if (header.IsEmpty())
         header_label_->Hide();
@@ -45,20 +47,41 @@ CardPanel::CardPanel(wxWindow* parent, const wxString& header, const wxString& d
     body_sizer_ = new wxBoxSizer(wxVERTICAL);
     inner->Add(body_sizer_, 1, wxEXPAND);
 
-    outer->Add(inner, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM, 17);
+    outer->Add(inner, 1, wxEXPAND | wxALL, 18);
     SetSizer(outer);
 
     Bind(wxEVT_PAINT, &CardPanel::on_paint, this);
+    Bind(wxEVT_SIZE, [this](wxSizeEvent& ev) {
+        ev.Skip();
+        wrap_description();
+    });
     refresh_theme();
 }
 
 void CardPanel::set_header(const wxString& header, const wxString& description) {
+    raw_desc_ = description;
+    last_wrap_w_ = 0;
     header_label_->SetLabel(header);
     header_label_->Show(!header.IsEmpty());
     desc_label_->SetLabel(description);
     desc_label_->Show(!description.IsEmpty());
     if (header_gap_)
         header_gap_->Show(!header.IsEmpty() || !description.IsEmpty());
+    wrap_description();
+    Layout();
+}
+
+void CardPanel::wrap_description() {
+    if (raw_desc_.IsEmpty() || !desc_label_) {
+        return;
+    }
+    const int cw = GetClientSize().GetWidth();
+    if (cw < 120 || cw == last_wrap_w_) {
+        return;
+    }
+    last_wrap_w_ = cw;
+    desc_label_->SetLabel(wrap_text_to_width(desc_label_, raw_desc_, std::max(100, cw - 36)));
+    desc_label_->SetMinSize(wxSize(0, -1));
     Layout();
 }
 
@@ -894,6 +917,30 @@ wxButton* make_danger_button(wxWindow* parent, std::string_view label, wxWindowI
     b->SetForegroundColour(theme().danger);
     style_action_button(b);
     return b;
+}
+
+namespace {
+
+class HairlineDivider final : public wxPanel {
+  public:
+    HairlineDivider(wxWindow* parent, bool vertical)
+        : wxPanel(parent, wxID_ANY, wxDefaultPosition, vertical ? wxSize(1, -1) : wxSize(-1, 1)) {
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        const wxSize sz = vertical ? wxSize(1, -1) : wxSize(-1, 1);
+        SetMinSize(sz);
+        SetMaxSize(sz);
+        Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+            wxAutoBufferedPaintDC dc(this);
+            dc.SetBackground(wxBrush(theme().border));
+            dc.Clear();
+        });
+    }
+};
+
+} // namespace
+
+wxPanel* make_divider(wxWindow* parent, bool vertical) {
+    return new HairlineDivider(parent, vertical);
 }
 
 bool confirm_dialog(wxWindow* parent, ISensitiveDialogHost* host, std::string_view title,

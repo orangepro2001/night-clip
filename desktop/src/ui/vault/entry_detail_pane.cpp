@@ -24,8 +24,9 @@ namespace moonpassword::ui {
 
 namespace {
 
-constexpr int kScrollPad = 20;
-constexpr int kCardInset = 36;
+constexpr int kScrollPad = 22;
+constexpr int kMaxDetailWidth = 720;
+constexpr int kCardInset = 38;
 
 } // namespace
 
@@ -37,43 +38,59 @@ EntryDetailPane::EntryDetailPane(wxWindow* parent, AppController& controller, Ca
     // ---- Empty state ------------------------------------------------------------
     empty_panel_ = new wxPanel(this, wxID_ANY);
     auto* emp_col = new wxBoxSizer(wxVERTICAL);
-    emp_col->AddStretchSpacer(1);
+    emp_col->AddStretchSpacer(2);
+    empty_icon_ =
+        new wxStaticBitmap(empty_panel_, wxID_ANY, icons::bundle("vault", 36, theme().text_muted));
+    emp_col->Add(empty_icon_, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
     emp_col->Add(make_title_label(empty_panel_, logic::strings::kDetailEmptyTitle), 0,
                  wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 6);
     emp_col->Add(make_muted_label(empty_panel_, logic::strings::kDetailEmpty), 0,
                  wxALIGN_CENTER_HORIZONTAL);
-    emp_col->AddStretchSpacer(1);
+    emp_col->AddStretchSpacer(3);
     empty_panel_->SetSizer(emp_col);
 
-    // ---- Scrollable detail body -------------------------------------------------
-    scroll_ = new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxVSCROLL);
-    scroll_->SetScrollRate(0, 16);
-    content_col_ = new wxBoxSizer(wxVERTICAL);
+    // ---- Sticky header + Scrollable detail body ---------------------------------
+    detail_container_ = new wxPanel(this, wxID_ANY);
+    auto* det_root = new wxBoxSizer(wxVERTICAL);
 
-    // Responsive 2-row header
+    detail_header_ = new wxPanel(detail_container_, wxID_ANY);
+    auto* header_inner = new wxBoxSizer(wxVERTICAL);
+
     auto* hdr_id_row = new wxBoxSizer(wxHORIZONTAL);
-    icon_bmp_ = new wxStaticBitmap(scroll_, wxID_ANY, icons::bundle("login", 28, theme().accent));
+    icon_bmp_ =
+        new wxStaticBitmap(detail_header_, wxID_ANY, icons::bundle("login", 28, theme().accent));
     auto* hdr_text = new wxBoxSizer(wxVERTICAL);
-    title_lbl_ = make_title_label(scroll_, "");
+    title_lbl_ = make_title_label(detail_header_, "");
     title_lbl_->SetMinSize(wxSize(0, -1));
-    badge_lbl_ = make_muted_label(scroll_, "");
+    badge_lbl_ = make_muted_label(detail_header_, "");
     badge_lbl_->SetMinSize(wxSize(0, -1));
     hdr_text->Add(title_lbl_, 0, wxEXPAND | wxBOTTOM, 2);
     hdr_text->Add(badge_lbl_, 0, wxEXPAND);
     hdr_id_row->Add(icon_bmp_, 0, wxALIGN_TOP | wxRIGHT, 12);
     hdr_id_row->Add(hdr_text, 1, wxALIGN_CENTER_VERTICAL);
-    content_col_->Add(hdr_id_row, 0, wxEXPAND | wxBOTTOM, 10);
+    header_inner->Add(hdr_id_row, 0, wxEXPAND | wxBOTTOM, 10);
 
     auto* hdr_act_row = new wxWrapSizer(wxHORIZONTAL);
-    fav_btn_ = make_secondary_button(scroll_, logic::strings::kBtnFavoriteAdd);
-    edit_btn_ = make_secondary_button(scroll_, logic::strings::kBtnEditEntry);
-    restore_btn_ = make_primary_button(scroll_, logic::strings::kBtnRestoreEntry);
-    delete_btn_ = make_danger_button(scroll_, logic::strings::kBtnDeleteEntry);
+    fav_btn_ = make_secondary_button(detail_header_, logic::strings::kBtnFavoriteAdd);
+    edit_btn_ = make_secondary_button(detail_header_, logic::strings::kBtnEditEntry);
+    restore_btn_ = make_primary_button(detail_header_, logic::strings::kBtnRestoreEntry);
+    delete_btn_ = make_danger_button(detail_header_, logic::strings::kBtnDeleteEntry);
     hdr_act_row->Add(fav_btn_, 0, wxRIGHT | wxBOTTOM, 6);
     hdr_act_row->Add(edit_btn_, 0, wxRIGHT | wxBOTTOM, 6);
     hdr_act_row->Add(restore_btn_, 0, wxRIGHT | wxBOTTOM, 6);
     hdr_act_row->Add(delete_btn_, 0, wxRIGHT | wxBOTTOM, 6);
-    content_col_->Add(hdr_act_row, 0, wxEXPAND | wxBOTTOM, 12);
+    header_inner->Add(hdr_act_row, 0, wxEXPAND);
+
+    auto* h_outer = new wxBoxSizer(wxHORIZONTAL);
+    h_left_spacer_ = h_outer->AddSpacer(kScrollPad);
+    h_outer->Add(header_inner, 1, wxEXPAND | wxTOP | wxBOTTOM, 16);
+    h_right_spacer_ = h_outer->AddSpacer(kScrollPad);
+    detail_header_->SetSizer(h_outer);
+
+    scroll_ = new wxScrolledWindow(detail_container_, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                   wxVSCROLL);
+    scroll_->SetScrollRate(0, 16);
+    content_col_ = new wxBoxSizer(wxVERTICAL);
 
     fields_sizer_ = new wxBoxSizer(wxVERTICAL);
     content_col_->Add(fields_sizer_, 0, wxEXPAND | wxBOTTOM, 14);
@@ -115,17 +132,24 @@ EntryDetailPane::EntryDetailPane(wxWindow* parent, AppController& controller, Ca
     meta_body_ = meta_card_->body_sizer();
     content_col_->Add(meta_card_, 0, wxEXPAND);
 
-    auto* pad = new wxBoxSizer(wxVERTICAL);
-    pad->Add(content_col_, 1, wxEXPAND | wxALL, kScrollPad);
-    scroll_->SetSizer(pad);
-    scroll_->Hide();
+    auto* s_outer = new wxBoxSizer(wxHORIZONTAL);
+    s_left_spacer_ = s_outer->AddSpacer(kScrollPad);
+    s_outer->Add(content_col_, 1, wxEXPAND | wxTOP | wxBOTTOM, 20);
+    s_right_spacer_ = s_outer->AddSpacer(kScrollPad);
+    scroll_->SetSizer(s_outer);
     scroll_->Bind(wxEVT_SIZE, [this](wxSizeEvent& ev) {
         ev.Skip();
         schedule_relayout(false);
     });
 
+    det_root->Add(detail_header_, 0, wxEXPAND);
+    det_root->Add(make_divider(detail_container_), 0, wxEXPAND);
+    det_root->Add(scroll_, 1, wxEXPAND);
+    detail_container_->SetSizer(det_root);
+    detail_container_->Hide();
+
     root->Add(empty_panel_, 1, wxEXPAND);
-    root->Add(scroll_, 1, wxEXPAND);
+    root->Add(detail_container_, 1, wxEXPAND);
     SetSizer(root);
 
     fav_btn_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { on_toggle_favorite(); });
@@ -164,7 +188,7 @@ void EntryDetailPane::schedule_relayout(bool force) {
 }
 
 void EntryDetailPane::relayout_responsive(bool force) {
-    if (!scroll_ || !scroll_->IsShown())
+    if (!detail_container_ || !detail_container_->IsShown() || !scroll_)
         return;
     const int cw = scroll_->GetClientSize().GetWidth();
     if (cw < 160)
@@ -173,9 +197,28 @@ void EntryDetailPane::relayout_responsive(bool force) {
         return;
     last_layout_w_ = cw;
 
-    const int content_w = std::max(140, cw - kScrollPad * 2);
-    apply_responsive_wraps(wrap_labels_, cw, kScrollPad * 2 + 4);
+    const int content_w = std::min(kMaxDetailWidth, std::max(140, cw - kScrollPad * 2));
+    const int side_pad = std::max(kScrollPad, (cw - content_w) / 2);
+    if (s_left_spacer_)
+        s_left_spacer_->AssignSpacer(side_pad, 0);
+    if (s_right_spacer_)
+        s_right_spacer_->AssignSpacer(side_pad, 0);
+
+    if (detail_header_) {
+        const int hw = detail_header_->GetClientSize().GetWidth();
+        const int h_content_w = std::min(kMaxDetailWidth, std::max(140, hw - kScrollPad * 2));
+        const int h_side = std::max(kScrollPad, (hw - h_content_w) / 2);
+        if (h_left_spacer_)
+            h_left_spacer_->AssignSpacer(h_side, 0);
+        if (h_right_spacer_)
+            h_right_spacer_->AssignSpacer(h_side, 0);
+    }
+
+    apply_responsive_wraps(wrap_labels_, content_w, 4);
     content_col_->SetMinSize(wxSize(content_w, -1));
+    if (detail_header_)
+        detail_header_->Layout();
+    detail_container_->Layout();
     scroll_->FitInside();
     const wxSize vs = scroll_->GetVirtualSize();
     if (vs.GetWidth() != cw) {
@@ -208,8 +251,8 @@ void EntryDetailPane::clear_entry() {
     totp_countdown_.clear();
     totp_fetching_ = false;
 
-    if (scroll_)
-        scroll_->Hide();
+    if (detail_container_)
+        detail_container_->Hide();
     if (empty_panel_)
         empty_panel_->Show();
     Layout();
@@ -375,7 +418,7 @@ void EntryDetailPane::render_detail() {
     }
 
     empty_panel_->Hide();
-    scroll_->Show();
+    detail_container_->Show();
     last_layout_w_ = 0;
     Layout();
     relayout_responsive(true);
@@ -445,11 +488,7 @@ void EntryDetailPane::rebuild_fields() {
         body->Add(val_lbl, 0, wxEXPAND);
 
         if (i + 1 < rows_.size()) {
-            auto* div = new wxPanel(card, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
-            div->SetMinSize(wxSize(-1, 1));
-            div->SetMaxSize(wxSize(-1, 1));
-            div->SetBackgroundColour(theme().border);
-            body->Add(div, 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
+            body->Add(make_divider(card), 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
         }
     }
 
@@ -1031,6 +1070,16 @@ void EntryDetailPane::refresh_theme() {
     const auto& pal = theme();
     SetBackgroundColour(pal.bg_window);
     empty_panel_->SetBackgroundColour(pal.bg_window);
+    if (empty_icon_)
+        empty_icon_->SetBitmap(icons::bundle("vault", 36, pal.text_muted));
+    if (detail_container_)
+        detail_container_->SetBackgroundColour(pal.bg_window);
+    if (detail_header_)
+        detail_header_->SetBackgroundColour(pal.bg_card);
+    if (title_lbl_)
+        title_lbl_->SetForegroundColour(pal.text_primary);
+    if (badge_lbl_)
+        badge_lbl_->SetForegroundColour(pal.text_muted);
     scroll_->SetBackgroundColour(pal.bg_window);
     totp_card_->refresh_theme();
     totp_ring_->refresh_theme();

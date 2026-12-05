@@ -36,6 +36,7 @@ class VaultSyncSettingsCard final : public CardPanel {
 
   private:
     void refresh_buttons();
+    void wrap_state();
     void start_setup(bool join);
     void start_pair(bool requester);
     void run_sync_call(std::string_view method, std::string_view mode = {},
@@ -57,6 +58,8 @@ class VaultSyncSettingsCard final : public CardPanel {
     bool enabled_{false};
     bool signed_in_{false};
     int refresh_gen_{0};
+    wxString raw_state_;
+    int last_wrap_w_{0};
 };
 
 class SshSettingsCard final : public CardPanel {
@@ -69,6 +72,7 @@ class SshSettingsCard final : public CardPanel {
   private:
     void rebuild_env_issues();
     void rebuild_recent_list();
+    void wrap_labels();
     void apply_setting(std::string_view key, std::string_view value);
     void run_self_test();
     void fix_git_ssh();
@@ -95,6 +99,8 @@ class SshSettingsCard final : public CardPanel {
     std::vector<logic::SshEnvIssue> env_issues_;
     std::vector<core::SshUse> recent_uses_;
     bool syncing_controls_{false};
+    std::vector<ResponsiveLabel> wrap_labels_;
+    int last_wrap_w_{0};
 };
 
 [[nodiscard]] AppPagePanel* create_settings_page(wxWindow* parent, AppController& controller);

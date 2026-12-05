@@ -64,7 +64,7 @@ VaultLockPanel::VaultLockPanel(wxWindow* parent, AppController& controller,
 
     impl_->card = new CardPanel(impl_->scroll);
     impl_->card->SetMinSize(wxSize(460, -1));
-    impl_->card->SetMaxSize(wxSize(520, -1));
+    impl_->card->SetMaxSize(wxSize(500, -1));
     auto* body = impl_->card->body_sizer();
 
     auto* logo_row = new wxBoxSizer(wxHORIZONTAL);
@@ -139,12 +139,15 @@ VaultLockPanel::VaultLockPanel(wxWindow* parent, AppController& controller,
     body->Add(impl_->error_lbl, 0, wxEXPAND | wxBOTTOM, 10);
 
     impl_->submit_btn = make_primary_button(impl_->card, logic::strings::kBtnUnlock);
+    impl_->submit_btn->SetMinSize(wxSize(-1, 34));
     body->Add(impl_->submit_btn, 0, wxEXPAND);
 
-    center_col->AddSpacer(28);
+    center_col->AddStretchSpacer(2);
+    center_col->AddSpacer(24);
     center_col->Add(impl_->card, 0, wxALIGN_CENTER_HORIZONTAL);
-    center_col->AddSpacer(28);
-    center_row->Add(center_col, 0, wxALIGN_CENTER_VERTICAL);
+    center_col->AddSpacer(24);
+    center_col->AddStretchSpacer(3);
+    center_row->Add(center_col, 0, wxEXPAND);
     center_row->AddStretchSpacer(1);
     impl_->scroll->SetSizer(center_row);
 

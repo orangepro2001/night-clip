@@ -1,5 +1,6 @@
 #include "moonpassword/ui/settings_views.hpp"
 
+#include <algorithm>
 #include <array>
 #include <variant>
 
@@ -44,31 +45,45 @@ SshSettingsCard::SshSettingsCard(wxWindow* parent, AppController& controller)
                 wx_str(logic::strings::kSshSettingsDesc)),
       controller_(controller) {
     auto* body = body_sizer();
+    auto reg_hint = [this](wxStaticText* lbl, std::string_view txt, int inset) {
+        lbl->SetMinSize(wxSize(0, -1));
+        wrap_labels_.push_back(ResponsiveLabel{wxWeakRef<wxStaticText>(lbl), wx_str(txt), inset});
+    };
 
     status_lbl_ = new wxStaticText(this, wxID_ANY, wxEmptyString);
     status_lbl_->SetFont(ThemeManager::instance().ui_font(0, true));
-    body->Add(status_lbl_, 0, wxEXPAND | wxBOTTOM, 10);
+    status_lbl_->SetMinSize(wxSize(0, -1));
+    body->Add(status_lbl_, 0, wxEXPAND | wxBOTTOM, 12);
 
     enable_chk_ = new wxCheckBox(this, wxID_ANY, wx_str(logic::strings::kSshSettingEnable));
-    body->Add(enable_chk_, 0, wxBOTTOM, 2);
-    body->Add(make_muted_label(this, logic::strings::kSshSettingEnableHint, 580), 0, wxBOTTOM, 10);
+    body->Add(enable_chk_, 0, wxBOTTOM, 3);
+    auto* enable_hint = make_muted_label(this, logic::strings::kSshSettingEnableHint);
+    reg_hint(enable_hint, logic::strings::kSshSettingEnableHint, 38);
+    body->Add(enable_hint, 0, wxEXPAND);
+    body->Add(make_divider(this), 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
 
     auto* ttl_row = new wxBoxSizer(wxHORIZONTAL);
     auto* ttl_col = new wxBoxSizer(wxVERTICAL);
-    ttl_col->Add(make_section_label(this, logic::strings::kSshSettingTtl), 0, wxBOTTOM, 2);
-    ttl_col->Add(make_muted_label(this, logic::strings::kSshSettingTtlHint, 420), 0);
+    ttl_col->Add(make_section_label(this, logic::strings::kSshSettingTtl), 0, wxBOTTOM, 3);
+    auto* ttl_hint = make_muted_label(this, logic::strings::kSshSettingTtlHint);
+    reg_hint(ttl_hint, logic::strings::kSshSettingTtlHint, 218);
+    ttl_col->Add(ttl_hint, 0, wxEXPAND);
     wxArrayString ttl_items;
     for (int v : kTtlValues)
         ttl_items.Add(wx_str(ttl_label(v)));
     ttl_choice_ = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, ttl_items);
+    ttl_choice_->SetMinSize(wxSize(168, 28));
     ttl_row->Add(ttl_col, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
     ttl_row->Add(ttl_choice_, 0, wxALIGN_CENTER_VERTICAL);
-    body->Add(ttl_row, 0, wxEXPAND | wxBOTTOM, 10);
+    body->Add(ttl_row, 0, wxEXPAND);
+    body->Add(make_divider(this), 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
 
     forward_chk_ = new wxCheckBox(this, wxID_ANY, wx_str(logic::strings::kSshSettingForwarding));
-    body->Add(forward_chk_, 0, wxBOTTOM, 2);
-    body->Add(make_muted_label(this, logic::strings::kSshSettingForwardingHint, 580), 0, wxBOTTOM,
-              10);
+    body->Add(forward_chk_, 0, wxBOTTOM, 3);
+    auto* fwd_hint = make_muted_label(this, logic::strings::kSshSettingForwardingHint);
+    reg_hint(fwd_hint, logic::strings::kSshSettingForwardingHint, 38);
+    body->Add(fwd_hint, 0, wxEXPAND);
+    body->Add(make_divider(this), 0, wxEXPAND | wxTOP | wxBOTTOM, 10);
 
     auto* notify_row = new wxBoxSizer(wxHORIZONTAL);
     notify_row->Add(make_section_label(this, logic::strings::kSshSettingNotify), 1,
@@ -78,8 +93,10 @@ SshSettingsCard::SshSettingsCard(wxWindow* parent, AppController& controller)
     notify_items.Add(wx_str(logic::strings::kSshNotifyAll));
     notify_items.Add(wx_str(logic::strings::kSshNotifyOff));
     notify_choice_ = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, notify_items);
+    notify_choice_->SetMinSize(wxSize(168, 28));
     notify_row->Add(notify_choice_, 0, wxALIGN_CENTER_VERTICAL);
-    body->Add(notify_row, 0, wxEXPAND | wxBOTTOM, 12);
+    body->Add(notify_row, 0, wxEXPAND);
+    body->Add(make_divider(this), 0, wxEXPAND | wxTOP | wxBOTTOM, 12);
 
     auto* actions = new wxWrapSizer(wxHORIZONTAL);
     test_btn_ = make_secondary_button(this, logic::strings::kSshBtnSelfTest);
@@ -162,8 +179,21 @@ SshSettingsCard::SshSettingsCard(wxWindow* parent, AppController& controller)
             refresh_status();
         ev.Skip();
     });
+    Bind(wxEVT_SIZE, [this](wxSizeEvent& ev) {
+        ev.Skip();
+        wrap_labels();
+    });
 
     refresh_status();
+}
+
+void SshSettingsCard::wrap_labels() {
+    const int cw = GetClientSize().GetWidth();
+    if (cw < 160 || cw == last_wrap_w_)
+        return;
+    last_wrap_w_ = cw;
+    apply_responsive_wraps(wrap_labels_, cw, 0);
+    Layout();
 }
 
 SshSettingsCard::~SshSettingsCard() {

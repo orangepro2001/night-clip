@@ -171,17 +171,18 @@ VaultMainPanel::VaultMainPanel(wxWindow* parent, AppController& controller)
 
     outer_split_ = new wxSplitterWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                                         wxSP_LIVE_UPDATE | wxSP_NOBORDER);
-    outer_split_->SetMinimumPaneSize(160);
+    outer_split_->SetMinimumPaneSize(164);
 
     // ---- Left Sidebar (Filters / Categories / Tags / Groups) --------------------
     sidebar_panel_ = new wxPanel(outer_split_, wxID_ANY);
     auto* side_wrap = new wxBoxSizer(wxHORIZONTAL);
     auto* side_col = new wxBoxSizer(wxVERTICAL);
-    side_col->AddSpacer(10);
+    side_col->AddSpacer(14);
     filter_list_ = new FilterListBox(sidebar_panel_);
     new_group_btn_ = make_secondary_button(sidebar_panel_, logic::strings::kBtnNewGroup);
     side_col->Add(filter_list_, 1, wxEXPAND | wxLEFT | wxRIGHT, 4);
-    side_col->Add(new_group_btn_, 0, wxEXPAND | wxALL, 12);
+    side_col->Add(make_divider(sidebar_panel_), 0, wxEXPAND);
+    side_col->Add(new_group_btn_, 0, wxEXPAND | wxALL, 14);
     sidebar_divider_ = new wxPanel(sidebar_panel_, wxID_ANY, wxDefaultPosition, wxSize(1, -1));
     sidebar_divider_->SetMinSize(wxSize(1, -1));
     sidebar_divider_->SetMaxSize(wxSize(1, -1));
@@ -192,46 +193,43 @@ VaultMainPanel::VaultMainPanel(wxWindow* parent, AppController& controller)
     // ---- Inner Split (Entries List + Detail Pane) -------------------------------
     inner_split_ = new wxSplitterWindow(outer_split_, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                                         wxSP_LIVE_UPDATE | wxSP_NOBORDER);
-    inner_split_->SetMinimumPaneSize(290);
+    inner_split_->SetMinimumPaneSize(320);
 
     middle_panel_ = new wxPanel(inner_split_, wxID_ANY);
     auto* mid_wrap = new wxBoxSizer(wxHORIZONTAL);
     auto* mid_col = new wxBoxSizer(wxVERTICAL);
 
-    // Toolbar
-    auto* tool_row = new wxBoxSizer(wxHORIZONTAL);
-    new_btn_ = make_primary_button(middle_panel_, std::string(logic::strings::kBtnNewEntry) + " ▾");
-    health_btn_ = make_secondary_button(middle_panel_, logic::strings::kBtnHealth);
-    backups_btn_ = make_secondary_button(middle_panel_, logic::strings::kBtnBackups);
-    more_btn_ = make_secondary_button(middle_panel_, std::string(logic::strings::kBtnMore) + " ▾");
-    tool_row->Add(new_btn_, 0, wxRIGHT, 6);
-    tool_row->Add(health_btn_, 0, wxRIGHT, 6);
-    tool_row->Add(backups_btn_, 0, wxRIGHT, 6);
-    tool_row->Add(more_btn_, 0);
-    mid_col->Add(tool_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 14);
-    mid_col->AddSpacer(10);
-
-    // Search row
+    // Command bar row 1: search + primary "+ New"
     auto* search_row = new wxBoxSizer(wxHORIZONTAL);
     search_box_ = new wxTextCtrl(middle_panel_, wxID_ANY, wxEmptyString);
     search_box_->SetMinSize(wxSize(-1, 30));
     search_box_->SetHint(wx_str(logic::strings::kSearchHint));
     clear_search_btn_ = make_secondary_button(middle_panel_, logic::strings::kBtnClear);
     clear_search_btn_->Hide();
+    new_btn_ = make_primary_button(middle_panel_, std::string(logic::strings::kBtnNewEntry) + " ▾");
     search_row->Add(search_box_, 1, wxALIGN_CENTER_VERTICAL);
     search_row->Add(clear_search_btn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
-    mid_col->Add(search_row, 0, wxEXPAND | wxLEFT | wxRIGHT, 14);
+    search_row->Add(new_btn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 8);
+    mid_col->Add(search_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 14);
     mid_col->AddSpacer(10);
 
-    // Count / Trash bar
-    auto* count_row = new wxBoxSizer(wxHORIZONTAL);
+    // Command bar row 2: count + secondary tools
+    auto* meta_row = new wxBoxSizer(wxHORIZONTAL);
     count_lbl_ = make_muted_label(middle_panel_, logic::strings::vault_count(0));
     empty_trash_btn_ = make_danger_button(middle_panel_, logic::strings::kBtnEmptyTrash);
     empty_trash_btn_->Hide();
-    count_row->Add(count_lbl_, 1, wxALIGN_CENTER_VERTICAL);
-    count_row->Add(empty_trash_btn_, 0, wxALIGN_CENTER_VERTICAL);
-    mid_col->Add(count_row, 0, wxEXPAND | wxLEFT | wxRIGHT, 14);
-    mid_col->AddSpacer(8);
+    health_btn_ = make_secondary_button(middle_panel_, logic::strings::kBtnHealth);
+    backups_btn_ = make_secondary_button(middle_panel_, logic::strings::kBtnBackups);
+    more_btn_ = make_secondary_button(middle_panel_, std::string(logic::strings::kBtnMore) + " ▾");
+    meta_row->Add(count_lbl_, 1, wxALIGN_CENTER_VERTICAL);
+    meta_row->Add(empty_trash_btn_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+    meta_row->Add(health_btn_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+    meta_row->Add(backups_btn_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+    meta_row->Add(more_btn_, 0, wxALIGN_CENTER_VERTICAL);
+    mid_col->Add(meta_row, 0, wxEXPAND | wxLEFT | wxRIGHT, 14);
+    mid_col->AddSpacer(10);
+    mid_col->Add(make_divider(middle_panel_), 0, wxEXPAND);
+    mid_col->AddSpacer(6);
 
     empty_hint_lbl_ = make_muted_label(middle_panel_, logic::strings::kVaultEmpty, 240);
     empty_hint_lbl_->Hide();
@@ -261,10 +259,10 @@ VaultMainPanel::VaultMainPanel(wxWindow* parent, AppController& controller)
             .on_favorite_toggled = [this](const std::string& id, bool) { reload_all(id); },
         });
 
-    inner_split_->SplitVertically(middle_panel_, detail_pane_, 348);
+    inner_split_->SplitVertically(middle_panel_, detail_pane_, 376);
     inner_split_->SetSashGravity(0.0);
 
-    outer_split_->SplitVertically(sidebar_panel_, inner_split_, 192);
+    outer_split_->SplitVertically(sidebar_panel_, inner_split_, 196);
     outer_split_->SetSashGravity(0.0);
 
     root->Add(outer_split_, 1, wxEXPAND);

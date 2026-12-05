@@ -177,8 +177,8 @@ VaultSyncSettingsCard::VaultSyncSettingsCard(wxWindow* parent, AppController& co
                 "解锁时自动同步加密库。添加设备时，用同一 Moon SSO 账号登录并核对 6 位码。"),
       controller_(controller) {
     state_lbl_ = new wxStaticText(this, wxID_ANY, wxEmptyString);
-    state_lbl_->Wrap(600);
-    body_sizer()->Add(state_lbl_, 0, wxEXPAND | wxBOTTOM, 10);
+    state_lbl_->SetMinSize(wxSize(0, -1));
+    body_sizer()->Add(state_lbl_, 0, wxEXPAND | wxBOTTOM, 12);
 
     auto* actions = new wxWrapSizer(wxHORIZONTAL);
     create_btn_ = make_primary_button(this, "创建云端密码库");
@@ -216,9 +216,25 @@ VaultSyncSettingsCard::VaultSyncSettingsCard(wxWindow* parent, AppController& co
             refresh_status();
         ev.Skip();
     });
+    Bind(wxEVT_SIZE, [this](wxSizeEvent& ev) {
+        ev.Skip();
+        wrap_state();
+    });
 
     refresh_buttons();
     refresh_status();
+}
+
+void VaultSyncSettingsCard::wrap_state() {
+    if (raw_state_.IsEmpty() || !state_lbl_)
+        return;
+    const int cw = GetClientSize().GetWidth();
+    if (cw < 120 || cw == last_wrap_w_)
+        return;
+    last_wrap_w_ = cw;
+    state_lbl_->SetLabel(wrap_text_to_width(state_lbl_, raw_state_, std::max(100, cw - 38)));
+    state_lbl_->SetMinSize(wxSize(0, -1));
+    Layout();
 }
 
 VaultSyncSettingsCard::~VaultSyncSettingsCard() {
@@ -230,7 +246,10 @@ VaultSyncSettingsCard::~VaultSyncSettingsCard() {
 
 void VaultSyncSettingsCard::refresh_status() {
     if (!controller_.is_core_running()) {
-        state_lbl_->SetLabel("无法读取同步状态。");
+        raw_state_ = "无法读取同步状态。";
+        last_wrap_w_ = 0;
+        state_lbl_->SetLabel(raw_state_);
+        wrap_state();
         refresh_buttons();
         return;
     }
@@ -248,7 +267,10 @@ void VaultSyncSettingsCard::refresh_status() {
             if (gen != refresh_gen_)
                 return;
             if (!res.account || !res.sync) {
-                state_lbl_->SetLabel("无法读取同步状态。");
+                raw_state_ = "无法读取同步状态。";
+                last_wrap_w_ = 0;
+                state_lbl_->SetLabel(raw_state_);
+                wrap_state();
                 refresh_buttons();
                 return;
             }
@@ -268,7 +290,10 @@ void VaultSyncSettingsCard::refresh_status() {
             } else {
                 txt = "上次同步 " + logic::format_local_datetime(res.sync->last_sync);
             }
-            state_lbl_->SetLabel(wx_str(txt));
+            raw_state_ = wx_str(txt);
+            last_wrap_w_ = 0;
+            state_lbl_->SetLabel(raw_state_);
+            wrap_state();
             refresh_buttons();
         });
 }

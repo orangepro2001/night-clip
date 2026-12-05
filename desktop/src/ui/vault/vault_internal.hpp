@@ -123,7 +123,14 @@ class EntryDetailPane final : public wxPanel {
     Callbacks callbacks_;
 
     wxPanel* empty_panel_{nullptr};
+    wxStaticBitmap* empty_icon_{nullptr};
+    wxPanel* detail_container_{nullptr};
+    wxPanel* detail_header_{nullptr};
+    wxSizerItem* h_left_spacer_{nullptr};
+    wxSizerItem* h_right_spacer_{nullptr};
     wxScrolledWindow* scroll_{nullptr};
+    wxSizerItem* s_left_spacer_{nullptr};
+    wxSizerItem* s_right_spacer_{nullptr};
     wxBoxSizer* content_col_{nullptr};
 
     wxStaticBitmap* icon_bmp_{nullptr};
